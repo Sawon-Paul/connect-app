@@ -1,17 +1,17 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation'; // NEW IMPORTS
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { supabase } from '../utils/supabase';
 
 const NOTIFICATION_SOUND = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3';
 
 export default function Dashboard({ session }: { session: any }) {
-  // NEW: Router Hooks
+  // Router Hooks
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const activeChatId = searchParams.get('chat'); // Read URL param
+  const activeChatId = searchParams.get('chat');
 
   const [activeTab, setActiveTab] = useState<'search' | 'requests' | 'chat'>('search');
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,23 +38,19 @@ export default function Dashboard({ session }: { session: any }) {
     return Object.values(unreadCounts).reduce((a, b) => a + b, 0);
   }, [unreadCounts]);
 
-  // --- NEW: URL SYNC LOGIC ---
-  // This ensures the Back Button works for Chat
+  // --- URL SYNC LOGIC ---
   useEffect(() => {
     if (activeChatId) {
-      // If URL has ?chat=ID, try to find that friend
       const friend = friends.find(f => f.id === activeChatId);
       if (friend) {
         setSelectedFriend(friend);
         setActiveTab('chat');
-        // Mark as read immediately if opening via URL
         markAsRead(friend.id);
       }
     } else {
-      // If URL has no chat param, close the chat window
       setSelectedFriend(null);
     }
-  }, [activeChatId, friends]); // Re-run when URL or Friends list changes
+  }, [activeChatId, friends]);
 
   // --- FETCHERS ---
   const fetchUnreadMessages = useCallback(async () => {
@@ -128,16 +124,11 @@ export default function Dashboard({ session }: { session: any }) {
     await supabase.from('messages').update({ is_read: true }).eq('sender_id', friendId).eq('receiver_id', session.user.id).eq('is_read', false);
   };
 
-  // NEW: Updated Selection Logic
   const handleSelectFriend = (friend: any) => {
-    // Instead of setting state, we PUSH to the URL.
-    // The useEffect above will catch this and update the state.
     router.push(`${pathname}?chat=${friend.id}`);
   };
   
-  // NEW: Updated Back Logic
   const handleBackToDashboard = () => {
-    // Remove the ?chat param to go back to list
     router.push(pathname);
   };
 
@@ -188,7 +179,9 @@ export default function Dashboard({ session }: { session: any }) {
         if (processedMessageIds.current.has(newMsg.id)) return;
         processedMessageIds.current.add(newMsg.id);
         playNotificationSound();
-        setSelectedFriend(currentSelected => {
+        
+        // --- FIX IS HERE: Added (currentSelected: any) ---
+        setSelectedFriend((currentSelected: any) => {
           if (currentSelected?.id !== newMsg.sender_id) {
              fetchUnreadMessages();
              supabase.from('profiles').select('full_name').eq('id', newMsg.sender_id).single()
@@ -226,7 +219,7 @@ export default function Dashboard({ session }: { session: any }) {
     return () => { supabase.removeChannel(chatChannel); };
   }, [selectedFriend]);
 
-  // --- SEARCH ACTIONS ---
+  // --- ACTIONS ---
   const handleSearch = async () => {
     if (!searchTerm) return;
     await fetchFriends(); await fetchOutgoingRequests(); await fetchIncomingRequests();
@@ -257,7 +250,6 @@ export default function Dashboard({ session }: { session: any }) {
     return (
       <div className="flex flex-col h-screen bg-gray-50">
         <div className="bg-white px-4 py-3 border-b flex items-center gap-3 shadow-sm sticky top-0 z-10">
-          {/* UPDATED: Uses the router function to clear the URL param */}
           <button onClick={handleBackToDashboard} className="text-blue-600 font-bold text-sm hover:bg-blue-50 p-2 rounded-lg">← Back</button>
           <div className="flex items-center gap-3">
              <div className="w-10 h-10 bg-green-100 text-green-600 rounded-full flex items-center justify-center font-bold">{selectedFriend.full_name?.[0]?.toUpperCase()}</div>
@@ -294,7 +286,6 @@ export default function Dashboard({ session }: { session: any }) {
     );
   }
 
-  // ... (Rest of the render return remains the same, but `handleSelectFriend` is now used for clicking friends)
   return (
     <div className="flex flex-col h-screen bg-gray-50 relative">
       {notification && (
